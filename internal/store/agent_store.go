@@ -239,8 +239,8 @@ func (a *AgentData) ParseSkillNudgeInterval() int {
 // Zero values mean "use default". Only non-zero values override the hardcoded defaults.
 type ToolLoopConfig struct {
 	HistorySize        int `json:"history_size,omitempty"`
-	WarningThreshold   int `json:"warning_threshold,omitempty"`
-	CriticalThreshold  int `json:"critical_threshold,omitempty"`
+	SameCallWarning    int `json:"same_call_warning,omitempty"`
+	SameCallCritical   int `json:"same_call_critical,omitempty"`
 	ReadOnlyWarning    int `json:"read_only_warning,omitempty"`
 	ReadOnlyCritical   int `json:"read_only_critical,omitempty"`
 	SameResultWarning  int `json:"same_result_warning,omitempty"`

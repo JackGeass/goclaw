@@ -24,13 +24,13 @@ func TestToolLoopDetection_Warning(t *testing.T) {
 	s := newToolLoopState(nil)
 
 	var lastLevel string
-	for range defaultToolLoopWarningThreshold {
+	for range defaultSameCallWarning {
 		h := s.record("list_files", map[string]any{"path": "."})
 		s.recordResult(h, "access denied")
 		lastLevel, _ = s.detect("list_files", h)
 	}
 	if lastLevel != "warning" {
-		t.Fatalf("expected warning after %d calls, got %q", defaultToolLoopWarningThreshold, lastLevel)
+		t.Fatalf("expected warning after %d calls, got %q", defaultSameCallWarning, lastLevel)
 	}
 }
 
@@ -38,13 +38,13 @@ func TestToolLoopDetection_Critical(t *testing.T) {
 	s := newToolLoopState(nil)
 
 	var lastLevel string
-	for range defaultToolLoopCriticalThreshold {
+	for range defaultSameCallCritical {
 		h := s.record("list_files", map[string]any{"path": "."})
 		s.recordResult(h, "access denied")
 		lastLevel, _ = s.detect("list_files", h)
 	}
 	if lastLevel != "critical" {
-		t.Fatalf("expected critical after %d calls, got %q", defaultToolLoopCriticalThreshold, lastLevel)
+		t.Fatalf("expected critical after %d calls, got %q", defaultSameCallCritical, lastLevel)
 	}
 }
 
@@ -110,23 +110,23 @@ func TestStableJSON(t *testing.T) {
 
 func TestReadOnlyStreak_Warning(t *testing.T) {
 	s := newToolLoopState(nil)
-	for range defaultReadOnlyStreakWarning {
+	for range defaultReadOnlyWarning {
 		s.recordMutation("read_file")
 	}
 	level, _ := s.detectReadOnlyStreak()
 	if level != "warning" {
-		t.Fatalf("expected warning after %d read-only calls, got %q", defaultReadOnlyStreakWarning, level)
+		t.Fatalf("expected warning after %d read-only calls, got %q", defaultReadOnlyWarning, level)
 	}
 }
 
 func TestReadOnlyStreak_Critical(t *testing.T) {
 	s := newToolLoopState(nil)
-	for range defaultReadOnlyStreakCritical {
+	for range defaultReadOnlyCritical {
 		s.recordMutation("list_files")
 	}
 	level, _ := s.detectReadOnlyStreak()
 	if level != "critical" {
-		t.Fatalf("expected critical after %d read-only calls, got %q", defaultReadOnlyStreakCritical, level)
+		t.Fatalf("expected critical after %d read-only calls, got %q", defaultReadOnlyCritical, level)
 	}
 }
 
@@ -242,11 +242,11 @@ func TestHashToolCall(t *testing.T) {
 
 func TestMergeToolLoopConfig_Nil(t *testing.T) {
 	cfg := mergeToolLoopConfig(nil)
-	if cfg.warningThreshold != defaultToolLoopWarningThreshold {
-		t.Fatalf("expected default warning %d, got %d", defaultToolLoopWarningThreshold, cfg.warningThreshold)
+	if cfg.sameCallWarning != defaultSameCallWarning {
+		t.Fatalf("expected default warning %d, got %d", defaultSameCallWarning, cfg.sameCallWarning)
 	}
-	if cfg.criticalThreshold != defaultToolLoopCriticalThreshold {
-		t.Fatalf("expected default critical %d, got %d", defaultToolLoopCriticalThreshold, cfg.criticalThreshold)
+	if cfg.sameCallCritical != defaultSameCallCritical {
+		t.Fatalf("expected default critical %d, got %d", defaultSameCallCritical, cfg.sameCallCritical)
 	}
 	if cfg.historySize != defaultToolLoopHistorySize {
 		t.Fatalf("expected default history %d, got %d", defaultToolLoopHistorySize, cfg.historySize)
@@ -255,30 +255,30 @@ func TestMergeToolLoopConfig_Nil(t *testing.T) {
 
 func TestMergeToolLoopConfig_PartialOverride(t *testing.T) {
 	cfg := mergeToolLoopConfig(&store.ToolLoopConfig{
-		WarningThreshold: 5,
+		SameCallWarning: 5,
 		ReadOnlyCritical: 20,
 	})
 	// Overridden
-	if cfg.warningThreshold != 5 {
-		t.Fatalf("expected overridden warning 5, got %d", cfg.warningThreshold)
+	if cfg.sameCallWarning != 5 {
+		t.Fatalf("expected overridden warning 5, got %d", cfg.sameCallWarning)
 	}
 	if cfg.readOnlyCritical != 20 {
 		t.Fatalf("expected overridden readOnlyCritical 20, got %d", cfg.readOnlyCritical)
 	}
 	// Defaults preserved
-	if cfg.criticalThreshold != defaultToolLoopCriticalThreshold {
-		t.Fatalf("expected default critical %d, got %d", defaultToolLoopCriticalThreshold, cfg.criticalThreshold)
+	if cfg.sameCallCritical != defaultSameCallCritical {
+		t.Fatalf("expected default critical %d, got %d", defaultSameCallCritical, cfg.sameCallCritical)
 	}
-	if cfg.readOnlyWarning != defaultReadOnlyStreakWarning {
-		t.Fatalf("expected default readOnlyWarning %d, got %d", defaultReadOnlyStreakWarning, cfg.readOnlyWarning)
+	if cfg.readOnlyWarning != defaultReadOnlyWarning {
+		t.Fatalf("expected default readOnlyWarning %d, got %d", defaultReadOnlyWarning, cfg.readOnlyWarning)
 	}
 }
 
 func TestMergeToolLoopConfig_FullOverride(t *testing.T) {
 	cfg := mergeToolLoopConfig(&store.ToolLoopConfig{
 		HistorySize:        50,
-		WarningThreshold:   6,
-		CriticalThreshold:  10,
+		SameCallWarning:   6,
+		SameCallCritical:  10,
 		ReadOnlyWarning:    15,
 		ReadOnlyCritical:   25,
 		SameResultWarning:  8,
@@ -287,11 +287,11 @@ func TestMergeToolLoopConfig_FullOverride(t *testing.T) {
 	if cfg.historySize != 50 {
 		t.Fatalf("expected 50, got %d", cfg.historySize)
 	}
-	if cfg.warningThreshold != 6 {
-		t.Fatalf("expected 6, got %d", cfg.warningThreshold)
+	if cfg.sameCallWarning != 6 {
+		t.Fatalf("expected 6, got %d", cfg.sameCallWarning)
 	}
-	if cfg.criticalThreshold != 10 {
-		t.Fatalf("expected 10, got %d", cfg.criticalThreshold)
+	if cfg.sameCallCritical != 10 {
+		t.Fatalf("expected 10, got %d", cfg.sameCallCritical)
 	}
 	if cfg.readOnlyWarning != 15 {
 		t.Fatalf("expected 15, got %d", cfg.readOnlyWarning)
@@ -310,8 +310,8 @@ func TestMergeToolLoopConfig_FullOverride(t *testing.T) {
 func TestToolLoopDetection_CustomThresholds(t *testing.T) {
 	// Custom: warning at 5, critical at 8
 	s := newToolLoopState(&store.ToolLoopConfig{
-		WarningThreshold:  5,
-		CriticalThreshold: 8,
+		SameCallWarning:  5,
+		SameCallCritical: 8,
 	})
 
 	// 4 calls → below custom warning (5)
@@ -369,17 +369,17 @@ func TestReadOnlyStreak_CustomThresholds(t *testing.T) {
 func TestParseToolLoopConfig(t *testing.T) {
 	// Test with valid config
 	ad := &store.AgentData{
-		OtherConfig: []byte(`{"tool_loop":{"warning_threshold":5,"critical_threshold":10}}`),
+		OtherConfig: []byte(`{"tool_loop":{"same_call_warning":5,"same_call_critical":10}}`),
 	}
 	cfg := ad.ParseToolLoopConfig()
 	if cfg == nil {
 		t.Fatal("expected non-nil config")
 	}
-	if cfg.WarningThreshold != 5 {
-		t.Fatalf("expected warning 5, got %d", cfg.WarningThreshold)
+	if cfg.SameCallWarning != 5 {
+		t.Fatalf("expected warning 5, got %d", cfg.SameCallWarning)
 	}
-	if cfg.CriticalThreshold != 10 {
-		t.Fatalf("expected critical 10, got %d", cfg.CriticalThreshold)
+	if cfg.SameCallCritical != 10 {
+		t.Fatalf("expected critical 10, got %d", cfg.SameCallCritical)
 	}
 
 	// Test with empty other_config
@@ -416,13 +416,13 @@ func TestParseToolLoopConfig_MalformedJSON(t *testing.T) {
 func TestParseToolLoopConfig_ZeroValues(t *testing.T) {
 	// All zeros → struct returned but all fields are zero
 	ad := &store.AgentData{
-		OtherConfig: []byte(`{"tool_loop":{"warning_threshold":0,"critical_threshold":0}}`),
+		OtherConfig: []byte(`{"tool_loop":{"same_call_warning":0,"same_call_critical":0}}`),
 	}
 	cfg := ad.ParseToolLoopConfig()
 	if cfg == nil {
 		t.Fatal("expected non-nil config even with zero values")
 	}
-	if cfg.WarningThreshold != 0 || cfg.CriticalThreshold != 0 {
+	if cfg.SameCallWarning != 0 || cfg.SameCallCritical != 0 {
 		t.Fatal("expected zero values to remain zero")
 	}
 }
@@ -439,21 +439,21 @@ func TestParseToolLoopConfig_PartialFields(t *testing.T) {
 		t.Fatalf("expected history_size 50, got %d", cfg.HistorySize)
 	}
 	// Other fields should be zero (will use defaults via merge)
-	if cfg.WarningThreshold != 0 {
-		t.Fatalf("expected 0 for unset warning_threshold, got %d", cfg.WarningThreshold)
+	if cfg.SameCallWarning != 0 {
+		t.Fatalf("expected 0 for unset same_call_warning, got %d", cfg.SameCallWarning)
 	}
 }
 
 func TestParseToolLoopConfig_ExtraFieldsIgnored(t *testing.T) {
 	ad := &store.AgentData{
-		OtherConfig: []byte(`{"tool_loop":{"warning_threshold":7,"unknown_field":"hello"},"thinking_level":"high"}`),
+		OtherConfig: []byte(`{"tool_loop":{"same_call_warning":7,"unknown_field":"hello"},"thinking_level":"high"}`),
 	}
 	cfg := ad.ParseToolLoopConfig()
 	if cfg == nil {
 		t.Fatal("expected non-nil config")
 	}
-	if cfg.WarningThreshold != 7 {
-		t.Fatalf("expected warning 7, got %d", cfg.WarningThreshold)
+	if cfg.SameCallWarning != 7 {
+		t.Fatalf("expected warning 7, got %d", cfg.SameCallWarning)
 	}
 }
 
@@ -503,7 +503,7 @@ func TestHistorySize_SlidingWindow(t *testing.T) {
 	// Set tiny history window of 5
 	s := newToolLoopState(&store.ToolLoopConfig{
 		HistorySize:      5,
-		WarningThreshold: 4,
+		SameCallWarning: 4,
 	})
 
 	// Record 3 identical calls → in window
@@ -532,11 +532,11 @@ func TestHistorySize_SlidingWindow(t *testing.T) {
 
 // --- Boundary value tests ---
 
-func TestDetect_BelowWarningThreshold(t *testing.T) {
+func TestDetect_BelowSameCallWarning(t *testing.T) {
 	s := newToolLoopState(nil)
 
-	// warningThreshold-1 calls → no detection
-	for range defaultToolLoopWarningThreshold - 1 {
+	// sameCallWarning-1 calls → no detection
+	for range defaultSameCallWarning - 1 {
 		h := s.record("read_file", map[string]any{"path": "x"})
 		s.recordResult(h, "same")
 		level, _ := s.detect("read_file", h)
@@ -548,12 +548,12 @@ func TestDetect_BelowWarningThreshold(t *testing.T) {
 
 func TestReadOnlyStreak_BelowWarning(t *testing.T) {
 	s := newToolLoopState(nil)
-	for range defaultReadOnlyStreakWarning - 1 {
+	for range defaultReadOnlyWarning - 1 {
 		s.recordMutation("read_file")
 	}
 	level, _ := s.detectReadOnlyStreak()
 	if level != "" {
-		t.Fatalf("expected no detection at %d, got %q", defaultReadOnlyStreakWarning-1, level)
+		t.Fatalf("expected no detection at %d, got %q", defaultReadOnlyWarning-1, level)
 	}
 }
 
@@ -635,7 +635,7 @@ func TestDetectSameResult_EmptyResultHash(t *testing.T) {
 func TestIntegration_FullLifecycleWithConfig(t *testing.T) {
 	// Simulate: agent configured with relaxed thresholds
 	agentData := &store.AgentData{
-		OtherConfig: []byte(`{"tool_loop":{"warning_threshold":5,"critical_threshold":8,"read_only_warning":10,"read_only_critical":15,"same_result_warning":6,"same_result_critical":9}}`),
+		OtherConfig: []byte(`{"tool_loop":{"same_call_warning":5,"same_call_critical":8,"read_only_warning":10,"read_only_critical":15,"same_result_warning":6,"same_result_critical":9}}`),
 	}
 	cfg := agentData.ParseToolLoopConfig()
 	if cfg == nil {
@@ -645,11 +645,11 @@ func TestIntegration_FullLifecycleWithConfig(t *testing.T) {
 	s := newToolLoopState(cfg)
 
 	// Verify thresholds applied correctly
-	if s.cfg.warningThreshold != 5 {
-		t.Fatalf("expected 5, got %d", s.cfg.warningThreshold)
+	if s.cfg.sameCallWarning != 5 {
+		t.Fatalf("expected 5, got %d", s.cfg.sameCallWarning)
 	}
-	if s.cfg.criticalThreshold != 8 {
-		t.Fatalf("expected 8, got %d", s.cfg.criticalThreshold)
+	if s.cfg.sameCallCritical != 8 {
+		t.Fatalf("expected 8, got %d", s.cfg.sameCallCritical)
 	}
 
 	// Phase 1: 4 identical calls → no warning (threshold is 5)
@@ -709,17 +709,17 @@ func TestIntegration_DefaultConfigUnchanged(t *testing.T) {
 	s := newToolLoopState(cfg)
 
 	// Verify all defaults
-	if s.cfg.warningThreshold != defaultToolLoopWarningThreshold {
-		t.Fatalf("expected default warning %d, got %d", defaultToolLoopWarningThreshold, s.cfg.warningThreshold)
+	if s.cfg.sameCallWarning != defaultSameCallWarning {
+		t.Fatalf("expected default warning %d, got %d", defaultSameCallWarning, s.cfg.sameCallWarning)
 	}
-	if s.cfg.criticalThreshold != defaultToolLoopCriticalThreshold {
-		t.Fatalf("expected default critical %d, got %d", defaultToolLoopCriticalThreshold, s.cfg.criticalThreshold)
+	if s.cfg.sameCallCritical != defaultSameCallCritical {
+		t.Fatalf("expected default critical %d, got %d", defaultSameCallCritical, s.cfg.sameCallCritical)
 	}
-	if s.cfg.readOnlyWarning != defaultReadOnlyStreakWarning {
-		t.Fatalf("expected default %d, got %d", defaultReadOnlyStreakWarning, s.cfg.readOnlyWarning)
+	if s.cfg.readOnlyWarning != defaultReadOnlyWarning {
+		t.Fatalf("expected default %d, got %d", defaultReadOnlyWarning, s.cfg.readOnlyWarning)
 	}
-	if s.cfg.readOnlyCritical != defaultReadOnlyStreakCritical {
-		t.Fatalf("expected default %d, got %d", defaultReadOnlyStreakCritical, s.cfg.readOnlyCritical)
+	if s.cfg.readOnlyCritical != defaultReadOnlyCritical {
+		t.Fatalf("expected default %d, got %d", defaultReadOnlyCritical, s.cfg.readOnlyCritical)
 	}
 	if s.cfg.sameResultWarning != defaultSameResultWarning {
 		t.Fatalf("expected default %d, got %d", defaultSameResultWarning, s.cfg.sameResultWarning)
@@ -732,13 +732,13 @@ func TestIntegration_DefaultConfigUnchanged(t *testing.T) {
 	}
 
 	// Default behavior: warning at 3, critical at 5
-	for range defaultToolLoopWarningThreshold {
+	for range defaultSameCallWarning {
 		h := s.record("read_file", map[string]any{"path": "x"})
 		s.recordResult(h, "same")
 	}
 	h := s.record("read_file", map[string]any{"path": "x"})
 	s.recordResult(h, "same")
-	// We've now done warningThreshold+1 calls
+	// We've now done sameCallWarning+1 calls
 	level, _ := s.detect("read_file", h)
 	if level != "warning" && level != "critical" {
 		t.Fatalf("expected at least warning with defaults, got %q", level)
@@ -749,14 +749,14 @@ func TestIntegration_DefaultConfigUnchanged(t *testing.T) {
 
 func TestMergeToolLoopConfig_ZeroValuesPreserveDefaults(t *testing.T) {
 	cfg := mergeToolLoopConfig(&store.ToolLoopConfig{
-		WarningThreshold: 0, // zero → keep default
-		CriticalThreshold: 10,
+		SameCallWarning: 0, // zero → keep default
+		SameCallCritical: 10,
 	})
-	if cfg.warningThreshold != defaultToolLoopWarningThreshold {
-		t.Fatalf("zero should preserve default %d, got %d", defaultToolLoopWarningThreshold, cfg.warningThreshold)
+	if cfg.sameCallWarning != defaultSameCallWarning {
+		t.Fatalf("zero should preserve default %d, got %d", defaultSameCallWarning, cfg.sameCallWarning)
 	}
-	if cfg.criticalThreshold != 10 {
-		t.Fatalf("expected 10, got %d", cfg.criticalThreshold)
+	if cfg.sameCallCritical != 10 {
+		t.Fatalf("expected 10, got %d", cfg.sameCallCritical)
 	}
 }
 

@@ -14,12 +14,12 @@ import (
 // These are used when no per-agent overrides are configured.
 const (
 	defaultToolLoopHistorySize       = 30
-	defaultToolLoopWarningThreshold  = 3 // inject warning into conversation
-	defaultToolLoopCriticalThreshold = 5 // force stop the iteration loop
+	defaultSameCallWarning  = 3 // inject warning into conversation
+	defaultSameCallCritical = 5 // force stop the iteration loop
 
 	// Read-only streak: consecutive non-mutating tool calls without any write/edit.
-	defaultReadOnlyStreakWarning  = 8
-	defaultReadOnlyStreakCritical = 12
+	defaultReadOnlyWarning  = 8
+	defaultReadOnlyCritical = 12
 
 	// Same-result: same tool returning identical results with different args.
 	defaultSameResultWarning  = 4
@@ -29,8 +29,8 @@ const (
 // toolLoopThresholds holds the resolved thresholds for a single run.
 type toolLoopThresholds struct {
 	historySize       int
-	warningThreshold  int
-	criticalThreshold int
+	sameCallWarning  int
+	sameCallCritical int
 	readOnlyWarning   int
 	readOnlyCritical  int
 	sameResultWarning  int
@@ -41,10 +41,10 @@ type toolLoopThresholds struct {
 func defaultToolLoopThresholds() toolLoopThresholds {
 	return toolLoopThresholds{
 		historySize:        defaultToolLoopHistorySize,
-		warningThreshold:   defaultToolLoopWarningThreshold,
-		criticalThreshold:  defaultToolLoopCriticalThreshold,
-		readOnlyWarning:    defaultReadOnlyStreakWarning,
-		readOnlyCritical:   defaultReadOnlyStreakCritical,
+		sameCallWarning:   defaultSameCallWarning,
+		sameCallCritical:  defaultSameCallCritical,
+		readOnlyWarning:    defaultReadOnlyWarning,
+		readOnlyCritical:   defaultReadOnlyCritical,
 		sameResultWarning:  defaultSameResultWarning,
 		sameResultCritical: defaultSameResultCritical,
 	}
@@ -60,11 +60,11 @@ func mergeToolLoopConfig(cfg *store.ToolLoopConfig) toolLoopThresholds {
 	if cfg.HistorySize > 0 {
 		t.historySize = cfg.HistorySize
 	}
-	if cfg.WarningThreshold > 0 {
-		t.warningThreshold = cfg.WarningThreshold
+	if cfg.SameCallWarning > 0 {
+		t.sameCallWarning = cfg.SameCallWarning
 	}
-	if cfg.CriticalThreshold > 0 {
-		t.criticalThreshold = cfg.CriticalThreshold
+	if cfg.SameCallCritical > 0 {
+		t.sameCallCritical = cfg.SameCallCritical
 	}
 	if cfg.ReadOnlyWarning > 0 {
 		t.readOnlyWarning = cfg.ReadOnlyWarning
@@ -142,7 +142,7 @@ func (s *toolLoopState) recordResult(argsHash, resultContent string) {
 // detect checks for repeated no-progress tool calls.
 // Returns level ("warning", "critical", or "") and a human-readable message.
 func (s *toolLoopState) detect(toolName string, argsHash string) (level, message string) {
-	if len(s.history) < s.cfg.warningThreshold {
+	if len(s.history) < s.cfg.sameCallWarning {
 		return "", ""
 	}
 
@@ -167,13 +167,13 @@ func (s *toolLoopState) detect(toolName string, argsHash string) (level, message
 		}
 	}
 
-	if noProgressCount >= s.cfg.criticalThreshold {
+	if noProgressCount >= s.cfg.sameCallCritical {
 		return "critical", fmt.Sprintf(
 			"CRITICAL: %s has been called %d times with identical arguments and results. "+
 				"Stopping to prevent runaway loop.", toolName, noProgressCount)
 	}
 
-	if noProgressCount >= s.cfg.warningThreshold {
+	if noProgressCount >= s.cfg.sameCallWarning {
 		return "warning", fmt.Sprintf(
 			"[System: WARNING — %s has been called %d times with the same arguments and identical results. "+
 				"This is not making progress. Try a completely different approach, use different tools, "+
